@@ -1,1 +1,18 @@
-
+{
+  "formId": "01",
+  "formName": "通常形態",
+  "stats": {
+    "hp": 0,
+    "attack": 0,
+    "speed": 0
+  },
+  "abilities": [],
+  "combinationArts": [],
+  "stellaAttack": {
+    "name": "",
+    "description": "",
+    "type": "",
+    "parameters": {}
+  },
+  "image": ""
+}
