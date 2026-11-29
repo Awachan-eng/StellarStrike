@@ -1,1 +1,6 @@
-
+{
+  "id": "0001",
+  "name": "スライム",
+  "element": "water",
+  "image": "assets/images/enemies/0001.png"
+}
