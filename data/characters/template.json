@@ -1,0 +1,26 @@
+{
+  "id": "0000",
+  "name": "",
+  "rarity": 0,
+  "element": "",
+  "type": "",
+
+  "stats": {
+    "hp": 0,
+    "attack": 0,
+    "speed": 0
+  },
+
+  "abilities": [],
+
+  "combinationArts": [],
+
+  "stellaAttack": {
+    "name": "",
+    "description": "",
+    "type": "",
+    "parameters": {}
+  },
+
+  "image": ""
+}
