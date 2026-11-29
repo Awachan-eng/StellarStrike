@@ -8,8 +8,31 @@
 </head>
 <body>
   <div id="game">
-    <h1>Original Monster Game</h1>
-    <p>ゲーム制作中...</p>
+    <header class="header">
+      <h1>Original Monster Game</h1>
+      <p>第1ステージ</p>
+    </header>
+
+    <main>
+      <div class="battle-info">
+        <span>味方HP</span>
+        <span id="hp">100,000 / 100,000</span>
+      </div>
+
+      <div class="field-container">
+        <canvas id="battleCanvas"></canvas>
+      </div>
+
+      <div class="bottom-info">
+        <p>味方キャラクター</p>
+        <div class="party">
+          <div>1</div>
+          <div>2</div>
+          <div>3</div>
+          <div>4</div>
+        </div>
+      </div>
+    </main>
   </div>
 
   <script type="module" src="js/main.js"></script>
