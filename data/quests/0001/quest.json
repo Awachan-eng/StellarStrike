@@ -1,1 +1,10 @@
-
+{
+  "id": "0001",
+  "name": "",
+  "description": "",
+  "difficulty": "",
+  "staminaCost": 0,
+  "stages": [
+    "0001"
+  ]
+}
