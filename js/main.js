@@ -7,7 +7,12 @@ const HEIGHT = 520;
 canvas.width = WIDTH;
 canvas.height = HEIGHT;
 
-// テスト用の味方キャラクター
+// 移動設定
+const FRICTION = 0.96;
+const STOP_SPEED = 0.12;
+const MAX_STEP_DISTANCE = 4;
+
+// 味方キャラクター
 const characters = [
   {
     x: 75, y: 400, radius: 23,
@@ -46,7 +51,7 @@ let dragging = false;
 let dragX = 0;
 let dragY = 0;
 
-// ステージデータの読み込み
+// ステージデータ読み込み
 async function loadStage() {
   try {
     const response = await fetch(
@@ -74,10 +79,11 @@ async function loadStage() {
   }
 }
 
-// 円を描画
+// 円の描画
 function drawCircle(x, y, radius, color, label) {
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
+
   ctx.fillStyle = color;
   ctx.fill();
 
@@ -92,7 +98,7 @@ function drawCircle(x, y, radius, color, label) {
   ctx.fillText(label, x, y);
 }
 
-// 敵を描画
+// 敵の描画
 function drawEnemy(enemy) {
   drawCircle(
     enemy.x,
@@ -130,6 +136,7 @@ function drawArrow(character) {
   ctx.beginPath();
   ctx.moveTo(character.x, character.y);
   ctx.lineTo(endX, endY);
+
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 4;
   ctx.stroke();
@@ -148,6 +155,7 @@ function drawArrow(character) {
     endY - size * Math.sin(angle + Math.PI / 6)
   );
   ctx.closePath();
+
   ctx.fillStyle = "#ffffff";
   ctx.fill();
 }
@@ -178,12 +186,38 @@ function drawField() {
 
 // ダメージ計算
 function calculateDamage(character, enemy) {
-  // 現段階では属性・弱点補正なし
-  return Math.floor(character.attack);
+  const attack = character.attack;
+
+  const directHitMultiplier =
+    character.directHitMultiplier ?? 1;
+
+  const enemyDirectMultiplier =
+    enemy.directHitMultiplier ?? 1;
+
+  const attributeMultiplier =
+    character.attributeMultiplier ?? 1;
+
+  const enemyAttributeMultiplier =
+    enemy.attributeMultiplier ?? 1;
+
+  const defense = enemy.defense ?? 0;
+
+  const damage = Math.floor(
+    attack *
+    directHitMultiplier *
+    enemyDirectMultiplier *
+    attributeMultiplier *
+    enemyAttributeMultiplier -
+    defense
+  );
+
+  return Math.max(1, damage);
 }
 
-// 敵への接触処理
+// 敵との接触判定
 function checkEnemyCollision(character) {
+  const currentlyTouching = new Set();
+
   for (const enemy of enemies) {
     if (enemy.currentHp <= 0) continue;
 
@@ -193,11 +227,12 @@ function checkEnemyCollision(character) {
     const distance = Math.sqrt(dx * dx + dy * dy);
     const minDistance = character.radius + enemy.radius;
 
-    const isTouching = distance < minDistance;
-    const wasTouching =
-      character.touchingEnemies.has(enemy.internalId);
+    if (distance >= minDistance) continue;
 
-    if (isTouching && !wasTouching) {
+    currentlyTouching.add(enemy.internalId);
+
+    // 新しく接触したときだけダメージ
+    if (!character.touchingEnemies.has(enemy.internalId)) {
       const damage = calculateDamage(character, enemy);
 
       enemy.currentHp = Math.max(
@@ -206,43 +241,107 @@ function checkEnemyCollision(character) {
       );
 
       console.log(
-        `${enemy.name} に ${damage} ダメージ！`
+        `${enemy.name} に ${damage.toLocaleString()} ダメージ！`
       );
 
       if (enemy.currentHp === 0) {
         console.log(`${enemy.name} を撃破！`);
       }
+    }
 
-      // 反射タイプは敵にぶつかると反射
-      if (character.type === "reflect") {
-        const nx = dx / (distance || 1);
-        const ny = dy / (distance || 1);
+    // 反射タイプは敵との接触面で反射
+    if (character.type === "reflect") {
+      const nx = dx / (distance || 1);
+      const ny = dy / (distance || 1);
 
-        const dot =
-          character.vx * nx +
-          character.vy * ny;
+      const dot =
+        character.vx * nx +
+        character.vy * ny;
 
+      // 敵に向かって進んでいる場合のみ反射
+      if (dot < 0) {
         character.vx -= 2 * dot * nx;
         character.vy -= 2 * dot * ny;
-
-        // 敵の外側に移動させる
-        character.x = enemy.x + nx * (minDistance + 1);
-        character.y = enemy.y + ny * (minDistance + 1);
       }
-    }
 
-    if (isTouching) {
-      character.touchingEnemies.add(enemy.internalId);
-    } else {
-      character.touchingEnemies.delete(enemy.internalId);
+      // 敵の外側に位置を補正
+      character.x = enemy.x + nx * (minDistance + 0.5);
+      character.y = enemy.y + ny * (minDistance + 0.5);
     }
   }
+
+  // 接触状態を更新
+  character.touchingEnemies = currentlyTouching;
 
   // 撃破した敵を除去
   enemies = enemies.filter(enemy => enemy.currentHp > 0);
 }
 
-// タッチ位置を取得
+// 壁との衝突判定
+function checkWallCollision(character) {
+  const r = character.radius;
+
+  if (character.x < r) {
+    character.x = r;
+    character.vx = Math.abs(character.vx);
+  }
+
+  if (character.x > WIDTH - r) {
+    character.x = WIDTH - r;
+    character.vx = -Math.abs(character.vx);
+  }
+
+  if (character.y < r) {
+    character.y = r;
+    character.vy = Math.abs(character.vy);
+  }
+
+  if (character.y > HEIGHT - r) {
+    character.y = HEIGHT - r;
+    character.vy = -Math.abs(character.vy);
+  }
+}
+
+// キャラクターの移動
+function moveCharacter(character) {
+  const maxMovement = Math.max(
+    Math.abs(character.vx),
+    Math.abs(character.vy)
+  );
+
+  const steps = Math.max(
+    1,
+    Math.ceil(maxMovement / MAX_STEP_DISTANCE)
+  );
+
+  const stepX = character.vx / steps;
+  const stepY = character.vy / steps;
+
+  for (let i = 0; i < steps; i++) {
+    character.x += stepX;
+    character.y += stepY;
+
+    checkWallCollision(character);
+    checkEnemyCollision(character);
+  }
+
+  // 徐々に減速
+  character.vx *= FRICTION;
+  character.vy *= FRICTION;
+
+  // 十分に遅くなったら停止
+  const speed = Math.sqrt(
+    character.vx * character.vx +
+    character.vy * character.vy
+  );
+
+  if (speed < STOP_SPEED) {
+    character.vx = 0;
+    character.vy = 0;
+  }
+}
+
+// タッチ位置取得
 function getCanvasPosition(event) {
   const rect = canvas.getBoundingClientRect();
 
@@ -252,7 +351,7 @@ function getCanvasPosition(event) {
   };
 }
 
-// キャラクターを選択
+// キャラクター選択
 canvas.addEventListener("pointerdown", event => {
   const position = getCanvasPosition(event);
 
@@ -296,6 +395,8 @@ function releaseCharacter() {
   selectedCharacter.vx = dx * 0.12;
   selectedCharacter.vy = dy * 0.12;
 
+  selectedCharacter.touchingEnemies.clear();
+
   dragging = false;
   selectedCharacter = null;
 }
@@ -303,7 +404,7 @@ function releaseCharacter() {
 canvas.addEventListener("pointerup", releaseCharacter);
 canvas.addEventListener("pointercancel", releaseCharacter);
 
-// 毎フレームの更新
+// ゲーム更新
 function update() {
   characters.forEach(character => {
     if (dragging && character === selectedCharacter) {
@@ -314,51 +415,15 @@ function update() {
       return;
     }
 
-    character.x += character.vx;
-    character.y += character.vy;
-
-    character.vx *= 0.99;
-    character.vy *= 0.99;
-
-    // 左右の壁
-    if (character.x < character.radius) {
-      character.x = character.radius;
-      character.vx = Math.abs(character.vx);
-    }
-
-    if (character.x > WIDTH - character.radius) {
-      character.x = WIDTH - character.radius;
-      character.vx = -Math.abs(character.vx);
-    }
-
-    // 上下の壁
-    if (character.y < character.radius) {
-      character.y = character.radius;
-      character.vy = Math.abs(character.vy);
-    }
-
-    if (character.y > HEIGHT - character.radius) {
-      character.y = HEIGHT - character.radius;
-      character.vy = -Math.abs(character.vy);
-    }
-
-    // 敵との接触判定
-    checkEnemyCollision(character);
-
-    // 十分に遅くなったら停止
-    if (
-      Math.abs(character.vx) < 0.1 &&
-      Math.abs(character.vy) < 0.1
-    ) {
-      character.vx = 0;
-      character.vy = 0;
-    }
+    moveCharacter(character);
   });
 
   drawField();
+
   requestAnimationFrame(update);
 }
 
+// ゲーム開始
 async function startGame() {
   await loadStage();
   update();
@@ -366,4 +431,4 @@ async function startGame() {
 
 startGame();
 
-console.log("Battle system initialized");
+console.log("Improved battle system initialized");
