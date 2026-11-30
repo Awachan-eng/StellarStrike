@@ -325,6 +325,36 @@ function moveCharacter(character) {
     checkEnemyCollision(character);
   }
 
+  // 移動開始からの経過時間
+  character.moveFrames =
+    (character.moveFrames || 0) + 1;
+
+  // 時間経過に応じて減速を強くする
+  const progress = Math.min(
+    character.moveFrames / 120,
+    1
+  );
+
+  const friction =
+    0.96 - progress * 0.21;
+
+  character.vx *= friction;
+  character.vy *= friction;
+
+  // 停止判定
+  const speed = Math.sqrt(
+    character.vx * character.vx +
+    character.vy * character.vy
+  );
+
+  if (speed < 0.15) {
+    character.vx = 0;
+    character.vy = 0;
+    character.moveFrames = 0;
+  }
+}
+
+
   // 徐々に減速
   character.vx *= FRICTION;
   character.vy *= FRICTION;
@@ -394,6 +424,7 @@ function releaseCharacter() {
 
   selectedCharacter.vx = dx * 0.12;
   selectedCharacter.vy = dy * 0.12;
+  selectedCharacter.moveFrames = 0;
 
   selectedCharacter.touchingEnemies.clear();
 
