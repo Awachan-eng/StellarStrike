@@ -8,8 +8,7 @@ canvas.width = WIDTH;
 canvas.height = HEIGHT;
 
 // 移動設定
-const FRICTION = 0.96;
-const STOP_SPEED = 0.12;
+const STOP_SPEED = 0.15;
 const MAX_STEP_DISTANCE = 4;
 
 // 味方キャラクター
@@ -19,28 +18,32 @@ const characters = [
     color: "#4287e8", label: "1",
     attack: 10000, type: "reflect",
     vx: 0, vy: 0,
-    touchingEnemies: new Set()
+    touchingEnemies: new Set(),
+    moveFrames: 0
   },
   {
     x: 155, y: 400, radius: 23,
     color: "#4287e8", label: "2",
     attack: 10000, type: "pierce",
     vx: 0, vy: 0,
-    touchingEnemies: new Set()
+    touchingEnemies: new Set(),
+    moveFrames: 0
   },
   {
     x: 235, y: 400, radius: 23,
     color: "#4287e8", label: "3",
     attack: 10000, type: "reflect",
     vx: 0, vy: 0,
-    touchingEnemies: new Set()
+    touchingEnemies: new Set(),
+    moveFrames: 0
   },
   {
     x: 315, y: 400, radius: 23,
     color: "#4287e8", label: "4",
     attack: 10000, type: "pierce",
     vx: 0, vy: 0,
-    touchingEnemies: new Set()
+    touchingEnemies: new Set(),
+    moveFrames: 0
   }
 ];
 
@@ -231,7 +234,6 @@ function checkEnemyCollision(character) {
 
     currentlyTouching.add(enemy.internalId);
 
-    // 新しく接触したときだけダメージ
     if (!character.touchingEnemies.has(enemy.internalId)) {
       const damage = calculateDamage(character, enemy);
 
@@ -249,7 +251,6 @@ function checkEnemyCollision(character) {
       }
     }
 
-    // 反射タイプは敵との接触面で反射
     if (character.type === "reflect") {
       const nx = dx / (distance || 1);
       const ny = dy / (distance || 1);
@@ -258,22 +259,18 @@ function checkEnemyCollision(character) {
         character.vx * nx +
         character.vy * ny;
 
-      // 敵に向かって進んでいる場合のみ反射
       if (dot < 0) {
         character.vx -= 2 * dot * nx;
         character.vy -= 2 * dot * ny;
       }
 
-      // 敵の外側に位置を補正
       character.x = enemy.x + nx * (minDistance + 0.5);
       character.y = enemy.y + ny * (minDistance + 0.5);
     }
   }
 
-  // 接触状態を更新
   character.touchingEnemies = currentlyTouching;
 
-  // 撃破した敵を除去
   enemies = enemies.filter(enemy => enemy.currentHp > 0);
 }
 
@@ -325,18 +322,16 @@ function moveCharacter(character) {
     checkEnemyCollision(character);
   }
 
-  // 移動開始からの経過時間
-  character.moveFrames =
-    (character.moveFrames || 0) + 1;
+  // 移動経過時間
+  character.moveFrames++;
 
-  // 時間経過に応じて減速を強くする
+  // 2秒ほどかけて減速を強くする
   const progress = Math.min(
     character.moveFrames / 120,
     1
   );
 
-  const friction =
-    0.96 - progress * 0.21;
+  const friction = 0.96 - progress * 0.21;
 
   character.vx *= friction;
   character.vy *= friction;
@@ -347,27 +342,10 @@ function moveCharacter(character) {
     character.vy * character.vy
   );
 
-  if (speed < 0.15) {
-    character.vx = 0;
-    character.vy = 0;
-    character.moveFrames = 0;
-  }
-}
-
-
-  // 徐々に減速
-  character.vx *= FRICTION;
-  character.vy *= FRICTION;
-
-  // 十分に遅くなったら停止
-  const speed = Math.sqrt(
-    character.vx * character.vx +
-    character.vy * character.vy
-  );
-
   if (speed < STOP_SPEED) {
     character.vx = 0;
     character.vy = 0;
+    character.moveFrames = 0;
   }
 }
 
