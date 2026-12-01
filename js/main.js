@@ -4,11 +4,7 @@ const ctx = canvas.getContext("2d");
 const WIDTH = 390;
 const HEIGHT = 520;
 
-canvas.width = WIDTH;
-canvas.height = HEIGHT;
-
 // 物理計算設定
-const FPS = 60;
 const ALPHA = 3.7;
 const BETA = 0.000000429;
 const STOP_SPEED = 0.05;
@@ -21,8 +17,10 @@ const characters = [
     color: "#4287e8", label: "1",
     attack: 10000, speed: 100,
     type: "reflect",
+    battleType: "balance",
     vx: 0, vy: 0,
     touchingEnemies: new Set(),
+    contactSpeedMultiplier: 1,
     moveFrames: 0
   },
   {
@@ -30,8 +28,10 @@ const characters = [
     color: "#4287e8", label: "2",
     attack: 10000, speed: 50,
     type: "pierce",
+    battleType: "balance",
     vx: 0, vy: 0,
     touchingEnemies: new Set(),
+    contactSpeedMultiplier: 1,
     moveFrames: 0
   },
   {
@@ -39,8 +39,10 @@ const characters = [
     color: "#4287e8", label: "3",
     attack: 10000, speed: 200,
     type: "reflect",
+    battleType: "balance",
     vx: 0, vy: 0,
     touchingEnemies: new Set(),
+    contactSpeedMultiplier: 1,
     moveFrames: 0
   },
   {
@@ -48,8 +50,10 @@ const characters = [
     color: "#4287e8", label: "4",
     attack: 10000, speed: 400,
     type: "pierce",
+    battleType: "balance",
     vx: 0, vy: 0,
     touchingEnemies: new Set(),
+    contactSpeedMultiplier: 1,
     moveFrames: 0
   }
 ];
@@ -66,13 +70,23 @@ function calculateSpeed(character) {
   const speed = character.speed;
   const t = character.moveFrames;
 
-  return (
+  const naturalSpeed =
     ALPHA *
     Math.sqrt(speed) *
     Math.exp(
       -BETA * Math.pow(t, 5) / Math.pow(speed, 2)
-    )
-  );
+    );
+
+  return naturalSpeed * character.contactSpeedMultiplier;
+}
+
+// 接触時の減速率を取得
+function getContactSlowdown(character) {
+  if (character.battleType === "power") {
+    return character.type === "reflect" ? 0.30 : 0.50;
+  }
+
+  return character.type === "reflect" ? 0.20 : 0.40;
 }
 
 // ステージデータ読み込み
@@ -255,7 +269,10 @@ function checkEnemyCollision(character) {
 
     currentlyTouching.add(enemy.internalId);
 
+    // 新しく接触したときだけ処理
     if (!character.touchingEnemies.has(enemy.internalId)) {
+
+      // ダメージ
       const damage = calculateDamage(character, enemy);
 
       enemy.currentHp = Math.max(
@@ -270,8 +287,22 @@ function checkEnemyCollision(character) {
       if (enemy.currentHp === 0) {
         console.log(`${enemy.name} を撃破！`);
       }
+
+      // 接触による減速
+      const slowdown = getContactSlowdown(character);
+
+      character.contactSpeedMultiplier *= (1 - slowdown);
+
+      console.log(
+        `${character.label} 接触減速：${Math.round(slowdown * 100)}%`
+      );
+
+      console.log(
+        `現在の速度倍率：${(character.contactSpeedMultiplier * 100).toFixed(1)}%`
+      );
     }
 
+    // 反射タイプは敵に当たると反射
     if (character.type === "reflect") {
       const nx = dx / (distance || 1);
       const ny = dy / (distance || 1);
@@ -290,8 +321,10 @@ function checkEnemyCollision(character) {
     }
   }
 
+  // 現在接触している敵を記録
   character.touchingEnemies = currentlyTouching;
 
+  // 撃破した敵を削除
   enemies = enemies.filter(enemy => enemy.currentHp > 0);
 }
 
@@ -405,7 +438,6 @@ function releaseCharacter() {
   const length = Math.sqrt(dx * dx + dy * dy);
 
   if (length > 0) {
-    // 発射方向だけを設定する
     selectedCharacter.vx = dx / length;
     selectedCharacter.vy = dy / length;
   } else {
@@ -413,7 +445,9 @@ function releaseCharacter() {
     selectedCharacter.vy = 0;
   }
 
+  // 新しいショットなので接触減速をリセット
   selectedCharacter.moveFrames = 0;
+  selectedCharacter.contactSpeedMultiplier = 1;
   selectedCharacter.touchingEnemies.clear();
 
   dragging = false;
