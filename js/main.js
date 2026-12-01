@@ -7,8 +7,11 @@ const HEIGHT = 520;
 canvas.width = WIDTH;
 canvas.height = HEIGHT;
 
-// 移動設定
-const STOP_SPEED = 0.15;
+// 物理計算設定
+const FPS = 60;
+const ALPHA = 3.7;
+const BETA = 0.000000429;
+const STOP_SPEED = 0.05;
 const MAX_STEP_DISTANCE = 4;
 
 // 味方キャラクター
@@ -16,7 +19,8 @@ const characters = [
   {
     x: 75, y: 400, radius: 23,
     color: "#4287e8", label: "1",
-    attack: 10000, type: "reflect",
+    attack: 10000, speed: 100,
+    type: "reflect",
     vx: 0, vy: 0,
     touchingEnemies: new Set(),
     moveFrames: 0
@@ -24,7 +28,8 @@ const characters = [
   {
     x: 155, y: 400, radius: 23,
     color: "#4287e8", label: "2",
-    attack: 10000, type: "pierce",
+    attack: 10000, speed: 50,
+    type: "pierce",
     vx: 0, vy: 0,
     touchingEnemies: new Set(),
     moveFrames: 0
@@ -32,7 +37,8 @@ const characters = [
   {
     x: 235, y: 400, radius: 23,
     color: "#4287e8", label: "3",
-    attack: 10000, type: "reflect",
+    attack: 10000, speed: 200,
+    type: "reflect",
     vx: 0, vy: 0,
     touchingEnemies: new Set(),
     moveFrames: 0
@@ -40,7 +46,8 @@ const characters = [
   {
     x: 315, y: 400, radius: 23,
     color: "#4287e8", label: "4",
-    attack: 10000, type: "pierce",
+    attack: 10000, speed: 400,
+    type: "pierce",
     vx: 0, vy: 0,
     touchingEnemies: new Set(),
     moveFrames: 0
@@ -53,6 +60,20 @@ let selectedCharacter = null;
 let dragging = false;
 let dragX = 0;
 let dragY = 0;
+
+// 自然減速を含む現在速度
+function calculateSpeed(character) {
+  const speed = character.speed;
+  const t = character.moveFrames;
+
+  return (
+    ALPHA *
+    Math.sqrt(speed) *
+    Math.exp(
+      -BETA * Math.pow(t, 5) / Math.pow(speed, 2)
+    )
+  );
+}
 
 // ステージデータ読み込み
 async function loadStage() {
@@ -301,18 +322,22 @@ function checkWallCollision(character) {
 
 // キャラクターの移動
 function moveCharacter(character) {
-  const maxMovement = Math.max(
-    Math.abs(character.vx),
-    Math.abs(character.vy)
-  );
+  // このフレームの移動距離
+  const distance = calculateSpeed(character);
+
+  if (distance < STOP_SPEED) {
+    character.vx = 0;
+    character.vy = 0;
+    return;
+  }
 
   const steps = Math.max(
     1,
-    Math.ceil(maxMovement / MAX_STEP_DISTANCE)
+    Math.ceil(distance / MAX_STEP_DISTANCE)
   );
 
-  const stepX = character.vx / steps;
-  const stepY = character.vy / steps;
+  const stepX = character.vx * distance / steps;
+  const stepY = character.vy * distance / steps;
 
   for (let i = 0; i < steps; i++) {
     character.x += stepX;
@@ -322,31 +347,8 @@ function moveCharacter(character) {
     checkEnemyCollision(character);
   }
 
-  // 移動経過時間
+  // 経過フレームを更新
   character.moveFrames++;
-
-  // 2秒ほどかけて減速を強くする
-  const progress = Math.min(
-    character.moveFrames / 120,
-    1
-  );
-
-  const friction = 0.96 - progress * 0.21;
-
-  character.vx *= friction;
-  character.vy *= friction;
-
-  // 停止判定
-  const speed = Math.sqrt(
-    character.vx * character.vx +
-    character.vy * character.vy
-  );
-
-  if (speed < STOP_SPEED) {
-    character.vx = 0;
-    character.vy = 0;
-    character.moveFrames = 0;
-  }
 }
 
 // タッチ位置取得
@@ -400,10 +402,18 @@ function releaseCharacter() {
   const dx = selectedCharacter.x - dragX;
   const dy = selectedCharacter.y - dragY;
 
-  selectedCharacter.vx = dx * 0.12;
-  selectedCharacter.vy = dy * 0.12;
-  selectedCharacter.moveFrames = 0;
+  const length = Math.sqrt(dx * dx + dy * dy);
 
+  if (length > 0) {
+    // 発射方向だけを設定する
+    selectedCharacter.vx = dx / length;
+    selectedCharacter.vy = dy / length;
+  } else {
+    selectedCharacter.vx = 0;
+    selectedCharacter.vy = 0;
+  }
+
+  selectedCharacter.moveFrames = 0;
   selectedCharacter.touchingEnemies.clear();
 
   dragging = false;
@@ -440,4 +450,4 @@ async function startGame() {
 
 startGame();
 
-console.log("Improved battle system initialized");
+console.log("Formula-based movement system initialized");
